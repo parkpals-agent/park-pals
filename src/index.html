@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PARK PALS">
+<meta name="application-name" content="PARK PALS">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0a1020">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>PARK PALS</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a1020;color:#fff;
+    -webkit-touch-callout:none;
+    font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Kufi Arabic",sans-serif;
+    user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0a1020}
+  canvas{display:block;touch-action:none;border-radius:10px;
+    box-shadow:0 18px 60px rgba(0,0,0,.55)}
+
+  /* ---------------- hud ---------------- */
+  #hud{position:fixed;inset:0;z-index:6;pointer-events:none;display:none}
+  #hud.on{display:block}
+  #codeChip{position:absolute;top:calc(8px + env(safe-area-inset-top));left:10px;
+    padding:4px 9px;border-radius:9px;font-size:11px;font-weight:800;letter-spacing:2px;
+    direction:ltr;color:rgba(255,255,255,.75);background:rgba(20,26,44,.35);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .qbtn{position:absolute;top:calc(6px + env(safe-area-inset-top));right:10px;pointer-events:auto;
+    width:30px;height:30px;border-radius:50%;border:0;font:inherit;font-size:15px;font-weight:800;
+    color:rgba(255,255,255,.8);background:rgba(20,26,44,.35);backdrop-filter:blur(6px)}
+  #deathChip{position:absolute;top:calc(8px + env(safe-area-inset-top));left:50%;
+    transform:translateX(-50%);padding:4px 11px;border-radius:10px;font-size:12px;font-weight:800;
+    direction:ltr;color:#fff;background:rgba(20,26,44,.45);display:none;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  #deathChip.on{display:block}
+  #gridTiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(92vw,520px);
+    margin:8px auto;max-height:62vh;overflow-y:auto;padding:2px}
+  .tile{padding:8px 6px;border-radius:14px;border:2px solid rgba(90,70,50,.28);
+    background:rgba(255,255,255,.55);color:#3b2a26;font:inherit;font-size:16px;font-weight:900;
+    display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px}
+  .tile.done{background:rgba(126,224,160,.5);border-color:rgba(60,150,95,.8);color:#12351f}
+  .tile.now{border-color:#e8a33a;box-shadow:0 0 0 3px rgba(232,163,58,.3)}
+  .tile .tick{font-size:13px;color:#7ee0a0}
+  #hintCard{position:absolute;left:50%;transform:translateX(-50%) translateY(-6px);
+    top:calc(46px + env(safe-area-inset-top));max-width:74%;padding:9px 15px;border-radius:13px;
+    font-size:13px;font-weight:700;line-height:1.45;text-align:center;color:#fff;
+    background:rgba(20,26,44,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    opacity:0;transition:opacity .45s ease;pointer-events:none}
+  #hintCard.on{opacity:1}
+
+  /* ---------------- stick + buttons ---------------- */
+  #pad{position:fixed;inset:0;pointer-events:none;z-index:5;display:none}
+  #pad.on{display:block}
+  #stick{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;
+    background:rgba(255,255,255,.10);border:2px solid rgba(255,255,255,.26);
+    display:none;align-items:center;justify-content:center;
+    backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  #stick.on{display:flex}
+  /* a faint resting stick on the left so it is obviously there before you
+     touch anything; it hides while the real stick is under the thumb */
+  #stickHome{position:absolute;left:104px;bottom:calc(104px + env(safe-area-inset-bottom));
+    width:112px;height:112px;margin:0 0 -56px -56px;border-radius:50%;
+    background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.18);
+    display:flex;align-items:center;justify-content:center;
+    transition:opacity .16s ease;pointer-events:none}
+  #stickHome i{display:block;width:50px;height:50px;border-radius:50%;
+    background:rgba(255,255,255,.20);border:2px solid rgba(255,255,255,.30)}
+  #pad.sticking #stickHome{opacity:0}
+  #knob{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.55);
+    border:2px solid rgba(255,255,255,.75);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  .tbtn{position:absolute;pointer-events:auto;display:flex;align-items:center;justify-content:center;
+    color:#fff;font-size:28px;font-weight:800;border-radius:30px;
+    background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.3);
+    box-shadow:0 8px 22px rgba(0,0,0,.28);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+    transition:transform .07s ease,background .07s ease;touch-action:none}
+  .tbtn.down{transform:scale(.92);background:rgba(255,255,255,.34)}
+  #btnJump{right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:88px;height:88px;
+    border-radius:50%;font-size:24px;color:#fff4d6;line-height:1;
+    background:radial-gradient(circle at 50% 38%,rgba(255,214,120,.30),rgba(255,190,70,.16));
+    border:2px solid rgba(255,209,102,.55);text-shadow:0 2px 0 rgba(140,92,10,.5)}
+  #btnJump.down{background:radial-gradient(circle at 50% 38%,rgba(255,224,150,.55),rgba(255,190,70,.3))}
+  #btnTalk{top:calc(6px + env(safe-area-inset-top));right:48px;width:32px;height:32px;
+    border-radius:50%;font-size:15px;background:rgba(20,26,44,.35);border:1px solid rgba(255,255,255,.22)}
+  #btnTalk.live{background:rgba(255,93,115,.5);border-color:#ff5d73;box-shadow:0 0 0 4px rgba(255,93,115,.25)}
+  #btnTalk:disabled{opacity:.35}
+
+  /* ---------------- screens ---------------- */
+  .screen{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;
+    justify-content:center;gap:14px;padding:22px;text-align:center;color:#4a3f5c;
+    background:
+      radial-gradient(80% 60% at 50% 0%,rgba(255,255,255,.75),rgba(255,255,255,0) 70%),
+      linear-gradient(180deg,#ffe9c9 0%,#ffdcb4 55%,#ffcfa0 100%)}
+  .screen.on{display:flex}
+  h1{margin:0;font-size:36px;letter-spacing:3px;font-weight:900;
+    background:linear-gradient(180deg,#ff9a5c,#ff6b3d);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 3px 0 rgba(255,255,255,.7))}
+  h2{margin:0;font-size:26px;color:#4a3f5c}
+  .sub{margin:0;opacity:.7;font-size:14px}
+  .big{font:inherit;font-size:18px;font-weight:800;padding:14px 26px;border-radius:16px;border:0;
+    background:linear-gradient(180deg,#ffe08a,#ffc53d);color:#3a2600;cursor:pointer;
+    box-shadow:0 8px 20px rgba(220,150,40,.32),0 2px 0 rgba(255,255,255,.55) inset}
+  .big:disabled{opacity:.45;box-shadow:none}
+  .big.ghost{background:rgba(255,255,255,.75);color:#4a3f5c;box-shadow:none;border:2px solid rgba(74,63,92,.18)}
+  .joinrow{display:flex;gap:10px;align-items:center;direction:ltr}
+  #codeInput{width:132px;padding:14px;border-radius:14px;border:2px solid rgba(74,63,92,.2);
+    background:rgba(255,255,255,.8);color:#4a3f5c;font:inherit;font-size:22px;font-weight:800;
+    letter-spacing:6px;text-align:center;text-transform:uppercase;outline:none}
+  #codeInput::placeholder{letter-spacing:2px;font-size:15px;opacity:.45}
+  #codeBig{font-size:54px;font-weight:900;letter-spacing:14px;color:#ff7a45;
+    padding:6px 0 6px 14px;direction:ltr;text-shadow:0 3px 0 rgba(255,255,255,.8)}
+  #players{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:440px}
+  .chip{display:flex;align-items:center;gap:8px;padding:10px 15px;border-radius:15px;
+    background:rgba(255,255,255,.7);border:2px solid rgba(74,63,92,.12);font-size:15px;font-weight:800}
+  .chip.me{border-color:#ff9a5c;background:#fff}
+  .chip .dot{width:15px;height:15px;border-radius:50%}
+  .chip .me-tag{font-size:11px;opacity:.6;font-weight:400}
+  .hint{margin:0;font-size:13px;opacity:.62;max-width:360px;line-height:1.6}
+  .err{color:#c2452f;min-height:18px;font-size:13px;margin:0}
+  #net{position:fixed;top:calc(9px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+    z-index:20;width:9px;height:9px;border-radius:50%;background:#ff5d73;opacity:0;transition:opacity .3s,background .3s}
+  #net.ok{opacity:.55;background:#5ee08a}
+  @media (orientation:portrait){ #rotate.on{display:flex} }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="game" width="960" height="460"></canvas></div>
+
+<div id="hud">
+  <div id="codeChip">----</div>
+  <div id="deathChip">💀 0</div>
+  <button id="gridBtn" class="qbtn" style="right:48px">☰</button>
+  <button id="hintBtn" class="qbtn">؟</button>
+  <div id="hintCard"></div>
+</div>
+
+<div id="pad">
+  <div id="stickHome"><i></i></div>
+  <div id="stick"><div id="knob"></div></div>
+  <div class="tbtn" id="btnJump">▲</div>
+  <div class="tbtn talk" id="btnTalk">🎙</div>
+</div>
+<div id="voiceMsg"></div>
+
+<div id="net"></div>
+
+<div class="screen on" id="menu">
+  <h1>PARK PALS</h1>
+  <p class="sub">لعبة تعاون ٢-٤ لاعبين — بطة وكلب على حبل واحد</p>
+  <button class="big" id="btnCreate">اعمل غرفة</button>
+  <div class="joinrow">
+    <input id="codeInput" maxlength="4" placeholder="الكود" autocapitalize="characters"
+           autocomplete="off" autocorrect="off" spellcheck="false" inputmode="text">
+    <button class="big ghost" id="btnJoin">دخول</button>
+  </div>
+  <p class="err" id="menuErr"></p>
+  <p class="hint">افتح اللينك ده على موبايل تاني، حط الكود، والعبوا سوا من أي مكان. الحبل بينكوا مش هزار.</p>
+</div>
+
+<div class="screen" id="lobby">
+  <p class="sub">الكود</p>
+  <div id="codeBig">----</div>
+  <div id="players"></div>
+  <button class="big" id="btnStart" disabled>ابدأ</button>
+  <p class="hint" id="lobbyHint">لازم لاعبين على الأقل. دوس على اسمك تغيّر الشكل (بطة / كلب).</p>
+</div>
+
+<div class="screen" id="grid">
+  <h2>المستويات</h2>
+  <p class="sub">المجموعة الأولى · الأزرار</p>
+  <div id="gridTiles"></div>
+  <button class="big ghost" id="gridClose">تمام</button>
+</div>
+
+<div class="screen" id="win">
+  <h2>وصلتوا! 🎉</h2>
+  <p class="sub" id="winSub">المرحلة خلصت</p>
+  <button class="big" id="btnAgain">المرحلة اللي بعدها</button>
+  <button class="big ghost" id="btnSame">نفس المرحلة</button>
+  <button class="big ghost" id="btnGrid">المستويات</button>
+  <p class="hint" id="winHint"></p>
+</div>
+
+<div class="screen" id="rotate">
+  <p style="font-size:22px;font-weight:800">لف الموبايل بالعرض 📱↻</p>
+  <p class="sub">اللعبة بتشتغل أحسن بالعرض</p>
+</div>
+
+<script>window.PP_ICE=[];</script>
+<script src="game.js"></script>
+<script src="sprites.js"></script>
+<script src="client.js"></script>
+<script src="voice.js"></script>
+</body>
+</html>
